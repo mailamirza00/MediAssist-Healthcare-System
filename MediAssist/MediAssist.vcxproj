@@ -126,7 +126,10 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="BST.h" />
+    <ClInclude Include="graph.h" />
     <ClInclude Include="HashTable.h" />
+    <ClInclude Include="Hospital.h" />
     <ClInclude Include="MinHeap.h" />
     <ClInclude Include="Patient.h" />
     <ClInclude Include="PatientQueue.h" />
