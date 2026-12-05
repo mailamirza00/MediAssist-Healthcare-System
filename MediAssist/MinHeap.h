@@ -171,8 +171,6 @@ public:
         }
 
         heap[position].priority = newPriority;
-
-        // A smaller number is more urgent, so the node may need to move up
         int current = position;
         while (current > 0) {
             int parent = (current - 1) / 2;
