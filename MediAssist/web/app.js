@@ -14,7 +14,8 @@ const VIEWS = {
     patients: ["Patient Records", "Hash table records with a BST index"],
     doctors: ["Doctors", "Linked list of doctors and their workload"],
     network: ["Referral Network", "Department graph with BFS, DFS and nearest search"],
-    structures: ["Data Structures", "How each structure is used in MediAssist"]
+    structures: ["Data Structures", "How each structure is used in MediAssist"],
+    advanced: ["Appointments and Records", "Book visits, search records, see history and statistics"]
 };
 
 const SAMPLES = [
@@ -37,6 +38,17 @@ const state = {
     stats: {},
     highlight: []
 };
+
+// Appointment, history and statistics data from /api/extras
+const extras = {
+    appointments: [],
+    history: [],
+    stats: null
+};
+
+// Remembers the last dropdown contents, so they are only rebuilt when something changes
+let lastPatientOptions = "";
+let lastDoctorOptions = "";
 
 function $(id) {
     return document.getElementById(id);
@@ -355,7 +367,10 @@ function renderStructures() {
         ["Min-heap", "Urgent patients ordered by priority, then arrival", state.heap.length + " urgent"],
         ["Hash table", "Patient records with fast lookup by ID", state.patients.length + " records"],
         ["BST", "Patient IDs kept in sorted order for search", state.bst.length + " indexed"],
-        ["Graph", "Referral network with BFS, DFS and nearest search", state.departments.length + " departments"]
+        ["Graph", "Referral network with BFS, DFS and nearest search", state.departments.length + " departments"],
+        ["Appointment list", "Bookings in a linked list, checked for double-booking", extras.appointments.length + " bookings"],
+        ["Name hash table", "Patients found by exact name, using chaining", state.patients.length + " indexed"],
+        ["Treatment history", "Discharged visits in a linked list, newest first", extras.history.length + " visits"]
     ];
 
     $("structureGrid").innerHTML = items.map(([name, desc, count]) => `
@@ -389,7 +404,84 @@ function openPatient(id) {
     $("patientDialog").showModal();
 }
 
-// ---------- Actions ----------
+// ---------- Appointments and Records ----------
+
+async function loadExtras() {
+    const r = await call("GET", "/api/extras");
+    if (!r.ok) {
+        return;
+    }
+
+    const loaded = { appointments: [], history: [], stats: null };
+    r.body.split("\n").forEach((line) => {
+        const f = line.split("|");
+        if (f[0] === "APPT") {
+            loaded.appointments.push({ id: f[1], patient: f[2], doctor: f[4], date: f[6], slot: f[7], status: f[8] });
+        }
+        else if (f[0] === "HIST") {
+            loaded.history.push({ patientId: f[1], name: f[2], dept: f[3], priority: f[4], time: f[5] });
+        }
+        else if (f[0] === "STATS") {
+            loaded.stats = { depts: f[1].split(",").map(Number), prios: f[2].split(",").map(Number) };
+        }
+    });
+
+    extras.appointments = loaded.appointments;
+    extras.history = loaded.history;
+    extras.stats = loaded.stats;
+    renderExtras();
+}
+
+function renderExtras() {
+    // Booking dropdowns: only rebuilt when the list of patients or doctors has changed
+    const patientOptions = state.patients
+        .filter((p) => p.status !== "Discharged")
+        .map((p) => `<option value="${p.id}">#${p.id} ${esc(p.name)}</option>`).join("");
+    const doctorOptions = state.doctors
+        .map((d) => `<option value="${d.id}">${esc(d.name)} (${esc(d.dept)})</option>`).join("");
+
+    if (patientOptions !== lastPatientOptions) {
+        $("apptPatient").innerHTML = patientOptions;
+        lastPatientOptions = patientOptions;
+    }
+    if (doctorOptions !== lastDoctorOptions) {
+        $("apptDoctor").innerHTML = doctorOptions;
+        lastDoctorOptions = doctorOptions;
+    }
+
+    $("appointments").innerHTML = extras.appointments.length
+        ? extras.appointments.map((a) => `
+            <div class="line">
+                <div><b>#${esc(a.id)} ${esc(a.patient)}</b><small>${esc(a.doctor)} · ${esc(a.date)} at ${esc(a.slot)}</small></div>
+                <span class="chip">${esc(a.status)}</span>
+                ${a.status === "Booked" ? `<button class="btn small danger" data-action="cancel-appt" data-id="${a.id}">Cancel</button>` : ""}
+            </div>`).join("")
+        : '<p class="muted">No appointments yet.</p>';
+
+    if (extras.stats) {
+        const deptRows = state.departments.map((d, i) =>
+            `<div class="leg"><i style="background:var(--indigo)"></i>${esc(d.name)}<b>${extras.stats.depts[i] ?? 0}</b></div>`).join("");
+        const labels = ["P1 Critical", "P2 Urgent", "P3 Semi-urgent", "P4 Routine"];
+        const prioRows = labels.map((label, i) =>
+            `<div class="leg"><i style="background:var(--rose)"></i>${label}<b>${extras.stats.prios[i] ?? 0}</b></div>`).join("");
+        $("statsBox").innerHTML = `<p class="sub">Active patients by department</p>${deptRows}
+                                   <p class="sub" style="margin-top:14px">Active patients by priority</p>${prioRows}`;
+    }
+
+    $("historyList").innerHTML = extras.history.length
+        ? extras.history.map((h) => `
+            <div class="line">
+                <span class="pri p${h.priority}">P${h.priority}</span>
+                <div><b>${esc(h.name)}</b><small>${esc(h.dept)} · patient #${esc(h.patientId)}</small></div>
+                <span class="muted">treatment ${esc(h.time)}</span>
+            </div>`).join("")
+        : '<p class="muted">No discharged patients yet.</p>';
+
+    // The structures page also shows these counts
+    renderStructures();
+}
+
+// ---------- Event handlers ----------
 
 document.querySelectorAll(".nav a").forEach((link) => {
     link.addEventListener("click", (e) => {
@@ -456,6 +548,7 @@ $("registerForm").addEventListener("submit", async (e) => {
         e.target.reset();
     }
     await refresh();
+    await loadExtras();
 });
 
 $("doctorForm").addEventListener("submit", async (e) => {
@@ -495,6 +588,43 @@ $("exploreBtn").addEventListener("click", async () => {
         <p><b>Nearest department with a free doctor:</b> ${show(rows.NEAREST)}</p>`;
 });
 
+$("apptForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await call("POST", "/api/appt/book", Object.fromEntries(new FormData(e.target)));
+    toast(r.message, r.ok);
+    if (r.ok) {
+        e.target.reset();
+    }
+    await loadExtras();
+});
+
+$("nameForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = new FormData(e.target).get("name");
+    const r = await call("GET", "/api/findname", { name: name });
+
+    const hits = r.body.split("\n").filter((l) => l.startsWith("HIT|")).map((l) => l.split("|"));
+    $("nameResult").innerHTML = hits.length
+        ? hits.map((f) => `<div class="line"><div><b>#${esc(f[1])} ${esc(f[2])}</b><small>${esc(f[3])}</small></div></div>`).join("")
+        : `<p class="muted">${esc(r.message)}</p>`;
+});
+
+$("rangeForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const r = await call("GET", "/api/range", { from: f.get("from"), to: f.get("to") });
+    if (!r.ok) {
+        toast(r.message, false);
+        return;
+    }
+
+    const line = r.body.split("\n").find((l) => l.startsWith("RANGE|")) || "RANGE|";
+    const ids = line.slice(6).trim().split(" ").filter(Boolean);
+    $("rangeResult").innerHTML = ids.length
+        ? ids.map((id) => `<span class="chip">#${esc(id)}</span>`).join("")
+        : '<p class="muted">No patients in this range.</p>';
+});
+
 $("closeDialog").addEventListener("click", () => $("patientDialog").close());
 
 document.addEventListener("click", async (e) => {
@@ -513,20 +643,34 @@ document.addEventListener("click", async (e) => {
 
     if (action === "treat") {
         await act("/api/process", { type: button.dataset.type });
+        await loadExtras();
     }
     else if (action === "discharge") {
         await act("/api/discharge", { id: id });
+        await loadExtras();
     }
     else if (action === "cancel") {
         if (confirm("Cancel this patient?")) {
             await act("/api/cancel", { id: id });
+            await loadExtras();
         }
     }
     else if (action === "toggle") {
         await act("/api/doctor/toggle", { id: id });
     }
+    else if (action === "cancel-appt") {
+        if (confirm("Cancel this appointment?")) {
+            const r = await call("POST", "/api/appt/cancel", { id: id });
+            toast(r.message, r.ok);
+            await loadExtras();
+        }
+    }
 });
+
+// ---------- Start ----------
 
 showView(location.hash.slice(1) || "dashboard");
 refresh();
+loadExtras();
 setInterval(refresh, 5000);
+setInterval(loadExtras, 5000);

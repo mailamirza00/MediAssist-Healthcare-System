@@ -127,6 +127,22 @@ private:
         out += to_string(current->patientID) + " ";
         inorderText(current->right, out);
     }
+    void rangeText(BSTNode* current, int low, int high, string& out) {
+        if (current == NULL) {
+            return;
+        }
+        // Only go left if the left side can still contain values >= low
+        if (current->patientID > low) {
+            rangeText(current->left, low, high, out);
+        }
+        if (current->patientID >= low && current->patientID <= high) {
+            out += to_string(current->patientID) + " ";
+        }
+        // Only go right if the right side can still contain values <= high
+        if (current->patientID < high) {
+            rangeText(current->right, low, high, out);
+        }
+    }
 
 public:
     BST() {
@@ -163,6 +179,11 @@ public:
     string inorderString() {
         string out = "";
         inorderText(root, out);
+        return out;
+    }
+    string rangeString(int low, int high) {
+        string out = "";
+        rangeText(root, low, high, out);
         return out;
     }
 

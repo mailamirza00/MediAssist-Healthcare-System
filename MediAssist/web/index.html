@@ -26,6 +26,7 @@
             <a href="#doctors" data-view="doctors">Doctors</a>
             <a href="#network" data-view="network">Referral Network</a>
             <a href="#structures" data-view="structures">Data Structures</a>
+            <a href="#advanced" data-view="advanced">Appointments and Records</a>
         </nav>
 
         <div class="side-foot">Educational simulation.<br>Not for clinical use.</div>
@@ -175,6 +176,68 @@
             </div>
             <h3 class="section-title">How each structure is used</h3>
             <div class="structures" id="structureGrid"></div>
+        </section>
+
+        <!-- Appointments and Records -->
+        <section class="view" id="view-advanced">
+            <div class="cols">
+                <div class="card">
+                    <h3>Book appointment</h3>
+                    <form id="apptForm">
+                        <label>Patient <select name="patient" id="apptPatient"></select></label>
+                        <label>Doctor <select name="doctor" id="apptDoctor"></select></label>
+                        <label>Date (YYYY-MM-DD) <input name="date" placeholder="2026-12-10" required></label>
+                        <label>Time slot
+                            <select name="slot">
+                                <option>09:00</option>
+                                <option>10:00</option>
+                                <option>11:00</option>
+                                <option>14:00</option>
+                                <option>15:00</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="btn primary small">Book appointment</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>Appointments</h3>
+                    <div id="appointments"></div>
+                </div>
+            </div>
+
+            <div class="cols">
+                <div class="card">
+                    <h3>Find patient by exact name</h3>
+                    <form id="nameForm" class="row">
+                        <input name="name" placeholder="e.g. Ali Raza" required>
+                        <button type="submit" class="btn primary small">Search</button>
+                    </form>
+                    <div id="nameResult" class="explore"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Patient ID range <small>BST</small></h3>
+                    <form id="rangeForm" class="row">
+                        <input name="from" type="number" placeholder="from" required>
+                        <input name="to" type="number" placeholder="to" required>
+                        <button type="submit" class="btn primary small">Show</button>
+                    </form>
+                    <div id="rangeResult" class="explore"></div>
+                </div>
+            </div>
+
+            <div class="cols">
+                <div class="card">
+                    <h3>Statistics</h3>
+                    <div id="statsBox"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Treatment history <small>newest first</small></h3>
+                    <div id="historyList"></div>
+                </div>
+            </div>
         </section>
 
         <footer>MediAssist · Data Structures project</footer>

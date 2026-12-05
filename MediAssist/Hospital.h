@@ -11,18 +11,27 @@
 #include "Graph.h"
 #include "Doctor.h"
 #include "Triage.h"
+#include "Appointment.h"
+#include "NameIndex.h"
+#include "History.h"
 using namespace std;
 
 class Hospital {
 private:
-    PatientQueue waitingQueue;   // normal patients (priority 4), FIFO
-    MinHeap priorityHeap;        // urgent patients (priority 1 to 3)
-    HashTable patientTable;      // patient records
-    BST patientTree;             // patient IDs in sorted order
-    Graph departmentGraph;       // referral network
-    DoctorList doctors;          // doctor linked list
+    static const int AGE_AFTER = 3;    // treatments before a waiting urgent patient is raised one level
+
+    PatientQueue waitingQueue;         // normal patients (priority 4), FIFO
+    MinHeap priorityHeap;              // urgent patients (priority 1 to 3)
+    HashTable patientTable;            // patient records, looked up by ID
+    BST patientTree;                   // patient IDs in sorted order
+    Graph departmentGraph;             // referral network
+    DoctorList doctors;                // doctor linked list
     TriageEngine triage;
+    AppointmentList appointments;      // appointment linked list
+    NameIndex nameIndex;               // hash table keyed by name
+    TreatmentHistory history;          // linked list of discharged visits
     int nextPatientId;
+    int treatmentClock;                // counts treatments done, used for aging
 
     string askLine(string prompt) {
         string value = "";
@@ -94,6 +103,69 @@ private:
         }
     }
 
+    bool isValidSlot(string slot) {
+        if (slot == "09:00" || slot == "10:00" || slot == "11:00" || slot == "14:00" || slot == "15:00") {
+            return true;
+        }
+        return false;
+    }
+
+    // Raises the priority of an urgent patient who has waited AGE_AFTER treatments.
+    // Each patient is raised at most once, so nobody is pushed to P1 by accident.
+    void ageWaitingPatients() {
+        for (int index = 0; index < priorityHeap.getSize(); index++) {
+            HeapNode node = priorityHeap.getNode(index);
+            Patient* patient = patientTable.search(node.patientID);
+
+            if (patient == NULL || patient->aged || node.priority <= 1) {
+                continue;
+            }
+            if (treatmentClock - patient->registeredAt >= AGE_AFTER) {
+                priorityHeap.changePriority(node.patientID, node.priority - 1);
+                patient->priority = node.priority - 1;
+                patient->aged = true;
+                appendPart(patient->triageReason, "Waited " + to_string(AGE_AFTER)
+                    + " treatments, so priority raised to P" + to_string(patient->priority));
+            }
+        }
+    }
+
+    // Counts active (not discharged) patients by department and by priority
+    void countActive(int deptCount[], int prioCount[]) {
+        for (int d = 0; d < Graph::SIZE; d++) {
+            deptCount[d] = 0;
+        }
+        for (int p = 0; p < 4; p++) {
+            prioCount[p] = 0;
+        }
+
+        for (int bucket = 0; bucket < patientTable.getBucketCount(); bucket++) {
+            HashNode* node = patientTable.getBucket(bucket);
+            while (node != NULL) {
+                if (node->data.status != "Discharged") {
+                    if (node->data.departmentId >= 0 && node->data.departmentId < Graph::SIZE) {
+                        deptCount[node->data.departmentId]++;
+                    }
+                    if (node->data.priority >= 1 && node->data.priority <= 4) {
+                        prioCount[node->data.priority - 1]++;
+                    }
+                }
+                node = node->next;
+            }
+        }
+    }
+
+    string joinCounts(int values[], int count) {
+        string out = "";
+        for (int index = 0; index < count; index++) {
+            if (index > 0) {
+                out += ",";
+            }
+            out += to_string(values[index]);
+        }
+        return out;
+    }
+
     string patientLine(Patient& patient) {
         return "PAT|" + to_string(patient.id) + "|" + patient.name + "|" + to_string(patient.age) + "|"
             + patient.symptoms + "|" + to_string(patient.departmentId) + "|"
@@ -108,7 +180,7 @@ private:
             + (doctor->available ? "1" : "0") + "|" + to_string(doctor->load) + "\n";
     }
 
-    // Writes the full hospital state as text lines for the web frontend
+    // Writes the core state for the web dashboard
     void writeState(string& out) {
         int freeDoctors = 0;
         int patientCount = 0;
@@ -155,6 +227,29 @@ private:
             + to_string(priorityHeap.getSize()) + "|" + to_string(freeDoctors) + "\n";
     }
 
+    // Writes appointments, history and statistics for the records page
+    void writeExtras(string& out) {
+        AppointmentNode* appt = appointments.first();
+        while (appt != NULL) {
+            out += "APPT|" + to_string(appt->appointmentId) + "|" + getPatientName(appt->patientId) + "|"
+                + to_string(appt->patientId) + "|" + getDoctorName(appt->doctorId) + "|"
+                + to_string(appt->doctorId) + "|" + appt->date + "|" + appt->slot + "|" + appt->status + "\n";
+            appt = appt->next;
+        }
+
+        HistoryNode* visit = history.first();
+        while (visit != NULL) {
+            out += "HIST|" + to_string(visit->patientId) + "|" + visit->name + "|" + visit->department + "|"
+                + to_string(visit->priority) + "|" + to_string(visit->servedAt) + "\n";
+            visit = visit->next;
+        }
+
+        int deptCount[Graph::SIZE];
+        int prioCount[4];
+        countActive(deptCount, prioCount);
+        out += "STATS|" + joinCounts(deptCount, Graph::SIZE) + "|" + joinCounts(prioCount, 4) + "\n";
+    }
+
     // ---------- Core operations (shared by the web and the console) ----------
 
     bool registerPatient(string name, int age, string symptoms, string& message) {
@@ -191,6 +286,7 @@ private:
         patient.departmentId = target;
         patient.priority = result.priority;
         patient.triageReason = result.reasons;
+        patient.registeredAt = treatmentClock;
 
         if (found == -1) {
             appendPart(patient.triageReason, "No doctor is free in any department, so the patient waits for one");
@@ -214,6 +310,7 @@ private:
             return false;
         }
         patientTree.insert(patient.id);
+        nameIndex.insert(patient.name, patient.id);
 
         if (patient.priority <= 3) {
             priorityHeap.insert(patient.id, patient.priority);
@@ -228,8 +325,9 @@ private:
     }
 
     bool treatNext(bool urgent, string& message) {
-        int patientId = 0;
+        ageWaitingPatients();
 
+        int patientId = 0;
         if (urgent) {
             if (priorityHeap.isEmpty()) {
                 message = "The priority heap is empty.";
@@ -251,6 +349,7 @@ private:
             return false;
         }
 
+        treatmentClock++;
         patient->status = "In Treatment";
         if (patient->doctorId == -1) {
             assignDoctor(*patient);
@@ -271,6 +370,8 @@ private:
         }
 
         releaseDoctor(*patient);
+        history.add(patient->id, patient->name, getDepartmentName(patient->departmentId),
+            patient->priority, treatmentClock);
         patient->status = "Discharged";
         message = "Patient #" + to_string(patientId) + " discharged.";
         return true;
@@ -288,6 +389,8 @@ private:
         priorityHeap.removePatient(patientId);
         patientTree.remove(patientId);
         patientTable.remove(patientId);
+        nameIndex.remove(patientId);
+        appointments.cancelForPatient(patientId);
 
         if (copy.status != "Discharged") {
             releaseDoctor(copy);
@@ -306,6 +409,91 @@ private:
         string inTree = patientTree.search(patientId) ? "1" : "0";
         message = "Record found.";
         extra = patientLine(*patient) + "INBST|" + inTree + "\n";
+        return true;
+    }
+
+    // Finds all patients with exactly this name using the name hash table
+    bool findByName(string name, string& message, string& extra) {
+        name = cleanText(trimText(name));
+        if (name == "") {
+            message = "Type a name to search.";
+            return false;
+        }
+
+        int ids[50];
+        int count = nameIndex.findAll(name, ids, 50);
+        message = "Found " + to_string(count) + " record(s) for " + name + ".";
+
+        for (int index = 0; index < count; index++) {
+            Patient* patient = patientTable.search(ids[index]);
+            if (patient != NULL) {
+                extra += "HIT|" + to_string(patient->id) + "|" + patient->name + "|"
+                    + getDepartmentName(patient->departmentId) + "\n";
+            }
+        }
+        return true;
+    }
+
+    // Lists every patient ID from low to high using the BST
+    bool rangeSearch(int low, int high, string& message, string& extra) {
+        if (low > high) {
+            message = "The first ID must be smaller than the second.";
+            return false;
+        }
+        message = "Patient IDs from " + to_string(low) + " to " + to_string(high) + ".";
+        extra = "RANGE|" + patientTree.rangeString(low, high) + "\n";
+        return true;
+    }
+
+    bool bookAppointment(int patientId, int doctorId, string date, string slot, string& message) {
+        date = trimText(date);
+        slot = trimText(slot);
+
+        Patient* patient = patientTable.search(patientId);
+        if (patient == NULL) {
+            message = "Patient not found.";
+            return false;
+        }
+        if (patient->status == "Discharged") {
+            message = "This patient has already been discharged.";
+            return false;
+        }
+
+        DoctorNode* doctor = doctors.find(doctorId);
+        if (doctor == NULL) {
+            message = "Doctor not found.";
+            return false;
+        }
+        if (!doctor->available) {
+            message = doctor->name + " is unavailable.";
+            return false;
+        }
+
+        if (date.length() != 10 || date[4] != '-' || date[7] != '-') {
+            message = "Date must look like 2026-12-10.";
+            return false;
+        }
+        if (!isValidSlot(slot)) {
+            message = "Choose a slot: 09:00, 10:00, 11:00, 14:00 or 15:00.";
+            return false;
+        }
+        if (appointments.isDoctorBusy(doctorId, date, slot)) {
+            message = "Doctor is already booked at that date and time.";
+            return false;
+        }
+
+        int appointmentId = appointments.add(patientId, doctorId, date, slot);
+        message = "Appointment #" + to_string(appointmentId) + " booked with " + doctor->name
+            + " on " + date + " at " + slot + ".";
+        return true;
+    }
+
+    bool cancelAppointment(int appointmentId, string& message) {
+        if (!appointments.cancel(appointmentId)) {
+            message = "Appointment not found or already cancelled.";
+            return false;
+        }
+        message = "Appointment #" + to_string(appointmentId) + " cancelled.";
         return true;
     }
 
@@ -359,9 +547,56 @@ private:
         return true;
     }
 
+    // ---------- Console views ----------
+
+    void showAppointments() {
+        AppointmentNode* appt = appointments.first();
+        if (appt == NULL) {
+            cout << "No appointments yet." << endl;
+            return;
+        }
+        while (appt != NULL) {
+            cout << "#" << appt->appointmentId << " " << getPatientName(appt->patientId)
+                << " with " << getDoctorName(appt->doctorId)
+                << " on " << appt->date << " at " << appt->slot
+                << " [" << appt->status << "]" << endl;
+            appt = appt->next;
+        }
+    }
+
+    void showHistory() {
+        HistoryNode* visit = history.first();
+        if (visit == NULL) {
+            cout << "No discharged patients yet." << endl;
+            return;
+        }
+        while (visit != NULL) {
+            cout << "Patient #" << visit->patientId << " " << visit->name
+                << " | " << visit->department << " | P" << visit->priority
+                << " | discharged at treatment " << visit->servedAt << endl;
+            visit = visit->next;
+        }
+    }
+
+    void showStatistics() {
+        int deptCount[Graph::SIZE];
+        int prioCount[4];
+        countActive(deptCount, prioCount);
+
+        cout << "Active patients by department:" << endl;
+        for (int d = 0; d < Graph::SIZE; d++) {
+            cout << "  " << getDepartmentName(d) << ": " << deptCount[d] << endl;
+        }
+        cout << "Active patients by priority:" << endl;
+        for (int p = 0; p < 4; p++) {
+            cout << "  P" << (p + 1) << ": " << prioCount[p] << endl;
+        }
+    }
+
 public:
     Hospital() {
         nextPatientId = 1001;
+        treatmentClock = 0;
 
         doctors.add("Dr. Ayesha Khan", "General Physician", 0);
         doctors.add("Dr. Imran Malik", "Cardiologist", 1);
@@ -383,6 +618,11 @@ public:
             string state = "";
             writeState(state);
             return "OK|State loaded\n" + state;
+        }
+        else if (method == "GET" && path == "/api/extras") {
+            string extras = "";
+            writeExtras(extras);
+            return "OK|Records loaded\n" + extras;
         }
         else if (path == "/api/analyze") {
             string symptoms = trimText(getParam(data, "symptoms"));
@@ -414,6 +654,13 @@ public:
         else if (path == "/api/search") {
             success = searchPatient(atoi(getParam(data, "id").c_str()), message, extra);
         }
+        else if (path == "/api/findname") {
+            success = findByName(getParam(data, "name"), message, extra);
+        }
+        else if (path == "/api/range") {
+            success = rangeSearch(atoi(getParam(data, "from").c_str()), atoi(getParam(data, "to").c_str()),
+                message, extra);
+        }
         else if (path == "/api/referral") {
             success = referral(atoi(getParam(data, "from").c_str()), message, extra);
         }
@@ -423,6 +670,14 @@ public:
         }
         else if (path == "/api/doctor/toggle") {
             success = toggleDoctor(atoi(getParam(data, "id").c_str()), message);
+        }
+        else if (path == "/api/appt/book") {
+            success = bookAppointment(atoi(getParam(data, "patient").c_str()),
+                atoi(getParam(data, "doctor").c_str()),
+                getParam(data, "date"), getParam(data, "slot"), message);
+        }
+        else if (path == "/api/appt/cancel") {
+            success = cancelAppointment(atoi(getParam(data, "id").c_str()), message);
         }
         else {
             message = "Unknown request.";
@@ -443,13 +698,20 @@ public:
             cout << "3. Treat Next Priority Patient" << endl;
             cout << "4. Discharge Patient" << endl;
             cout << "5. Cancel Patient" << endl;
-            cout << "6. Search Patient" << endl;
+            cout << "6. Search Patient by ID" << endl;
             cout << "7. Display All Patients" << endl;
             cout << "8. Display Waiting Lines" << endl;
             cout << "9. Display Doctors" << endl;
             cout << "10. Add Doctor" << endl;
             cout << "11. Display Patient ID BST" << endl;
             cout << "12. Department BFS, DFS and Referral" << endl;
+            cout << "13. Book Appointment" << endl;
+            cout << "14. Cancel Appointment" << endl;
+            cout << "15. Show Appointments" << endl;
+            cout << "16. Find Patient by Name" << endl;
+            cout << "17. Patient ID Range (BST)" << endl;
+            cout << "18. Statistics" << endl;
+            cout << "19. Treatment History" << endl;
             cout << "0. Back" << endl;
 
             cout << "\nEnter your choice: ";
@@ -549,6 +811,44 @@ public:
                     cout << message << endl;
                 }
             }
+            else if (choice == 13) {
+                int patient = atoi(askLine("Patient ID: ").c_str());
+                int doctor = atoi(askLine("Doctor ID (101 to 107): ").c_str());
+                string date = askLine("Date (YYYY-MM-DD): ");
+                string slot = askLine("Time slot (09:00, 10:00, 11:00, 14:00, 15:00): ");
+                bookAppointment(patient, doctor, date, slot, message);
+                cout << message << endl;
+            }
+            else if (choice == 14) {
+                cancelAppointment(atoi(askLine("Appointment ID: ").c_str()), message);
+                cout << message << endl;
+            }
+            else if (choice == 15) {
+                showAppointments();
+            }
+            else if (choice == 16) {
+                string name = askLine("Patient name: ");
+                string extra = "";
+                findByName(name, message, extra);
+                cout << message << endl;
+                cout << extra;
+            }
+            else if (choice == 17) {
+                int low = atoi(askLine("From ID: ").c_str());
+                int high = atoi(askLine("To ID: ").c_str());
+                if (low > high) {
+                    cout << "The first ID must be smaller than the second." << endl;
+                }
+                else {
+                    cout << "Patient IDs: " << patientTree.rangeString(low, high) << endl;
+                }
+            }
+            else if (choice == 18) {
+                showStatistics();
+            }
+            else if (choice == 19) {
+                showHistory();
+            }
             else if (choice != 0) {
                 cout << "Invalid choice. Try again." << endl;
             }
@@ -630,6 +930,19 @@ public:
                 << (doctor->available ? ", available" : ", unavailable") << endl;
             doctor = doctor->next;
         }
+        askLine("Press Enter to continue...");
+
+        cout << "\nStep 9: Appointments, name search, ID range, statistics and history." << endl;
+        bookAppointment(1002, 101, "2026-12-10", "10:00", message);
+        cout << message << endl;
+        bookAppointment(1003, 101, "2026-12-10", "10:00", message);
+        cout << message << "  (the double-booking check stops this)" << endl;
+        string extra = "";
+        findByName("Ali Raza", message, extra);
+        cout << message << endl << extra;
+        cout << "IDs from 1001 to 1006: " << patientTree.rangeString(1001, 1006) << endl;
+        showStatistics();
+        showHistory();
 
         cout << "\nDemo complete. Choose 1 in the main menu to open the web dashboard." << endl;
     }

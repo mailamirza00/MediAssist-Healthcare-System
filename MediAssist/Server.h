@@ -179,6 +179,11 @@ public:
         cout << "MediAssist web server running at http://localhost:" << port << endl;
         cout << "Press Ctrl+C to stop." << endl;
 
+#ifdef _WIN32
+        // Opens the dashboard in the default browser (Windows only)
+        system("start http://localhost:8080");
+#endif
+
         while (true) {
             Sock client = accept(server, NULL, NULL);
             if (client == BAD_SOCKET) {

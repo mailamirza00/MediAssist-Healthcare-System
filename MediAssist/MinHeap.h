@@ -153,6 +153,39 @@ public:
         }
         return true;
     }
+    // Changes the priority of a patient already in the heap (used by aging)
+    bool changePriority(int id, int newPriority) {
+        if (newPriority < 1 || newPriority > 4) {
+            return false;
+        }
+
+        int position = -1;
+        for (int index = 0; index < size; index++) {
+            if (heap[index].patientID == id) {
+                position = index;
+                break;
+            }
+        }
+        if (position == -1) {
+            return false;
+        }
+
+        heap[position].priority = newPriority;
+
+        // A smaller number is more urgent, so the node may need to move up
+        int current = position;
+        while (current > 0) {
+            int parent = (current - 1) / 2;
+            if (hasHigherPriority(current, parent)) {
+                swapNodes(current, parent);
+                current = parent;
+            }
+            else {
+                break;
+            }
+        }
+        return true;
+    }
 
     void display() {
         if (isEmpty()) {
