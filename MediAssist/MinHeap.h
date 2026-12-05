@@ -1,4 +1,3 @@
-
 #pragma once
 #include <iostream>
 using namespace std;
@@ -58,6 +57,14 @@ public:
 
     bool isEmpty() {
         return size == 0;
+    }
+
+    int getSize() {
+        return size;
+    }
+
+    HeapNode getNode(int index) {
+        return heap[index];
     }
 
     void insert(int id, int p) {
@@ -160,5 +167,3 @@ public:
         }
     }
 };
-
-

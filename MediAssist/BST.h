@@ -1,5 +1,7 @@
 #pragma once
 #include <iostream>
+#include <string>
+#include <cstdlib>
 using namespace std;
 
 struct BSTNode {
@@ -58,9 +60,7 @@ private:
         }
 
         inorderNode(current->left);
-
         cout << current->patientID << " ";
-
         inorderNode(current->right);
     }
 
@@ -68,7 +68,6 @@ private:
         while (current->left != NULL) {
             current = current->left;
         }
-
         return current;
     }
 
@@ -84,40 +83,30 @@ private:
             current->right = deleteNode(current->right, id);
         }
         else {
-
-            // Case 1: No child
-            if (current->left == NULL &&
-                current->right == NULL) {
-
+            // Case 1: no child
+            if (current->left == NULL && current->right == NULL) {
                 delete current;
                 return NULL;
             }
-
-            // Case 2: Only right child
+            // Case 2: only right child
             else if (current->left == NULL) {
                 BSTNode* temp = current->right;
                 delete current;
                 return temp;
             }
-
-            // Case 2: Only left child
+            // Case 2: only left child
             else if (current->right == NULL) {
                 BSTNode* temp = current->left;
                 delete current;
                 return temp;
             }
-
-            // Case 3: Two children
+            // Case 3: two children
             else {
                 BSTNode* temp = findMinimum(current->right);
-
                 current->patientID = temp->patientID;
-
-                current->right =
-                    deleteNode(current->right, temp->patientID);
+                current->right = deleteNode(current->right, temp->patientID);
             }
         }
-
         return current;
     }
 
@@ -125,11 +114,18 @@ private:
         if (current == NULL) {
             return;
         }
-
         destroyTree(current->left);
         destroyTree(current->right);
-
         delete current;
+    }
+
+    void inorderText(BSTNode* current, string& out) {
+        if (current == NULL) {
+            return;
+        }
+        inorderText(current->left, out);
+        out += to_string(current->patientID) + " ";
+        inorderText(current->right, out);
     }
 
 public:
@@ -150,9 +146,7 @@ public:
             cout << "Patient ID not found in BST." << endl;
             return;
         }
-
         root = deleteNode(root, id);
-
         cout << "Patient ID removed from BST." << endl;
     }
 
@@ -161,12 +155,15 @@ public:
             cout << "BST is empty." << endl;
             return;
         }
-
         cout << "Patient IDs in ascending order: ";
-
         inorderNode(root);
-
         cout << endl;
+    }
+
+    string inorderString() {
+        string out = "";
+        inorderText(root, out);
+        return out;
     }
 
     ~BST() {

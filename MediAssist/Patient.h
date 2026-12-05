@@ -9,33 +9,33 @@ public:
     string name;
     int age;
     string symptoms;
-    string department;
-    int priority;
+    int departmentId;
+    int doctorId;
+    int priority;          // 1 = critical ... 4 = routine
     string status;
+    string triageReason;
 
     Patient() {
         id = 0;
         age = 0;
+        departmentId = -1;
+        doctorId = -1;
         priority = 4;
-        symptoms = "";
-        department = "";
         status = "Registered";
+        triageReason = "";
+        symptoms = "";
     }
 
     Patient(int i, string n, int a) {
         id = i;
         name = n;
         age = a;
-        symptoms = "";
-        department = "";
+        departmentId = -1;
+        doctorId = -1;
         priority = 4;
         status = "Registered";
-    }
-
-    void setDetails(string s, string d, int p) {
-        symptoms = s;
-        department = d;
-        priority = p;
+        triageReason = "";
+        symptoms = "";
     }
 
     void updateStatus(string s) {
@@ -48,9 +48,10 @@ public:
         cout << "Name: " << name << endl;
         cout << "Age: " << age << endl;
         cout << "Symptoms: " << symptoms << endl;
-        cout << "Department: " << department << endl;
-        cout << "Priority: " << priority << endl;
+        cout << "Department ID: " << departmentId << endl;
+        cout << "Doctor ID: " << doctorId << endl;
+        cout << "Priority: P" << priority << endl;
         cout << "Status: " << status << endl;
+        cout << "Triage notes: " << triageReason << endl;
     }
 };
-

@@ -100,47 +100,29 @@ public:
         return false;
     }
 
-    void displayAll() {
+    void collectAll(Patient all[], int& count) {
+        count = 0;
         for (int index = 0; index < SIZE; index++) {
-
             HashNode* temp = table[index];
-
-            if (temp != NULL) {
-                cout << "\nIndex " << index << ": ";
-
-                while (temp != NULL) {
-                    cout << temp->data.id << " -> ";
-                    temp = temp->next;
-                }
-
-                cout << "NULL" << endl;
+            while (temp != NULL) {
+                all[count] = temp->data;
+                count++;
+                temp = temp->next;
             }
         }
     }
 
-    void displayAllRecords() {
-        bool found = false;
+    int getBucketCount() {
+        return SIZE;
+    }
 
-        for (int index = 0; index < SIZE; index++) {
-            HashNode* temp = table[index];
-
-            while (temp != NULL) {
-                temp->data.display();
-                temp = temp->next;
-                found = true;
-            }
-        }
-
-        if (!found) {
-            cout << "No patient records found." << endl;
-        }
+    HashNode* getBucket(int index) {
+        return table[index];
     }
 
     ~HashTable() {
         for (int index = 0; index < SIZE; index++) {
-
             HashNode* temp = table[index];
-
             while (temp != NULL) {
                 HashNode* nextnode = temp->next;
                 delete temp;
@@ -149,4 +131,3 @@ public:
         }
     }
 };
-

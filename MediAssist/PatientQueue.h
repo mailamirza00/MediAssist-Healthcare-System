@@ -27,6 +27,10 @@ public:
         return front == nullptr;
     }
 
+    QueueNode* firstNode() {
+        return front;
+    }
+
     void enqueue(int id) {
         QueueNode* newnode = new QueueNode(id);
 
@@ -114,5 +118,3 @@ public:
         }
     }
 };
-
-
