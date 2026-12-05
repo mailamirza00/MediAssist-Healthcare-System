@@ -9,7 +9,7 @@ struct TriageResult {
     int priority;
     int confidence;
     bool redFlag;
-    string reasons;      // separated by "~"
+    string reasons;      
 };
 
 struct Rule {

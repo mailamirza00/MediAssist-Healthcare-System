@@ -19,7 +19,6 @@ inline string trimText(string text) {
     return text.substr(start, end - start + 1);
 }
 
-// Removes the characters we use as separators in the web protocol
 inline string cleanText(string text) {
     for (int index = 0; index < (int)text.length(); index++) {
         if (text[index] == '|' || text[index] == '~' || text[index] == '\n' || text[index] == '\r') {
@@ -38,7 +37,6 @@ inline string toLowerText(string text) {
     return text;
 }
 
-// Adds a reason to a "~" separated list
 inline void appendPart(string& text, const string& part) {
     if (text != "") {
         text += "~";
@@ -70,7 +68,6 @@ inline string urlDecode(string text) {
     return result;
 }
 
-// Finds key=value inside a form or query string like "name=Ali&age=30"
 inline string getParam(const string& data, const string& key) {
     string search = key + "=";
     size_t position = data.find(search);

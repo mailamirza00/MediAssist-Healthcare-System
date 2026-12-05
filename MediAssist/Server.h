@@ -180,7 +180,7 @@ public:
         cout << "Press Ctrl+C to stop." << endl;
 
 #ifdef _WIN32
-        // Opens the dashboard in the default browser (Windows only)
+        
         system("start http://localhost:8080");
 #endif
 

@@ -9,7 +9,7 @@ struct DoctorNode {
     string specialty;
     int department;
     bool available;
-    int load;              // number of active patients
+    int load;              
     DoctorNode* next;
 
     DoctorNode(int doctorId, string doctorName, string doctorSpecialty, int dept) {
@@ -73,8 +73,6 @@ public:
         }
         return newnode->id;
     }
-
-    // Least-loaded available doctor in a department
     DoctorNode* bestFor(int department) {
         DoctorNode* best = NULL;
         DoctorNode* temp = head;

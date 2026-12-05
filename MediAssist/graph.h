@@ -129,7 +129,6 @@ public:
         adj[second] = newnode2;
     }
 
-    // Breadth-first traversal (uses an array as a queue)
     string BFS(int start) {
         string out = "";
         if (!validIndex(start)) {
@@ -163,7 +162,6 @@ public:
         return out;
     }
 
-    // Depth-first traversal (recursive)
     string DFS(int start) {
         string out = "";
         if (!validIndex(start)) {
@@ -175,8 +173,6 @@ public:
         return out;
     }
 
-    // BFS from start to the nearest department marked in target.
-    // Returns that department index (or -1) and fills path with the route.
     int findNearest(int start, bool target[], string& path) {
         path = "";
         if (!validIndex(start)) {

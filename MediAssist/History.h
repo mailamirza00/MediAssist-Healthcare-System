@@ -8,7 +8,7 @@ struct HistoryNode {
     string name;
     string department;
     int priority;
-    int servedAt;          // treatment count when the patient was discharged
+    int servedAt;         
     HistoryNode* next;
 
     HistoryNode(int id, string patientName, string dept, int p, int when) {
@@ -21,7 +21,6 @@ struct HistoryNode {
     }
 };
 
-// Linked list where new visits are added at the head, so the newest is first
 class TreatmentHistory {
 private:
     HistoryNode* head;

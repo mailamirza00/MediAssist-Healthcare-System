@@ -57,7 +57,6 @@ public:
         return NULL;
     }
 
-    // True if this doctor already has a booked appointment at that date and time
     bool isDoctorBusy(int doctorId, string date, string slot) {
         AppointmentNode* temp = head;
         while (temp != NULL) {
@@ -69,7 +68,6 @@ public:
         return false;
     }
 
-    // Adds the appointment at the end of the list and returns its ID
     int add(int patientId, int doctorId, string date, string slot) {
         AppointmentNode* newnode = new AppointmentNode(nextId, patientId, doctorId, date, slot);
         nextId++;
