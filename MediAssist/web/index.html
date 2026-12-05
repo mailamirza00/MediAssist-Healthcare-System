@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediAssist · Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="logo">M</span>
+            <div>
+                <b>MediAssist</b>
+                <small>AI Healthcare Support</small>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <a href="#dashboard" data-view="dashboard" class="active">Dashboard</a>
+            <a href="#register" data-view="register">Register Patient</a>
+            <a href="#queues" data-view="queues">Waiting Lines</a>
+            <a href="#patients" data-view="patients">Patient Records</a>
+            <a href="#doctors" data-view="doctors">Doctors</a>
+            <a href="#network" data-view="network">Referral Network</a>
+            <a href="#structures" data-view="structures">Data Structures</a>
+        </nav>
+
+        <div class="side-foot">Educational simulation.<br>Not for clinical use.</div>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div>
+                <h1 id="pageTitle">Dashboard</h1>
+                <p id="pageSub">Live overview of the hospital</p>
+            </div>
+            <span class="live"><i></i> Live</span>
+        </header>
+
+        <!-- Dashboard -->
+        <section class="view active" id="view-dashboard">
+            <div class="stats" id="stats"></div>
+
+            <div class="cols">
+                <div class="card">
+                    <h3>Data Structures Map</h3>
+                    <p class="sub">Live state of each structure used by the backend</p>
+                    <div id="dsMap"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Priority Snapshot</h3>
+                    <p class="sub">Active patients by triage priority</p>
+                    <div class="donut-wrap">
+                        <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Priority breakdown"></svg>
+                        <div id="legend"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Recent Admissions</h3>
+                <div id="recent"></div>
+            </div>
+        </section>
+
+        <!-- Register -->
+        <section class="view" id="view-register">
+            <div class="cols">
+                <div class="card">
+                    <h3>New patient</h3>
+                    <form id="registerForm">
+                        <label>Full name <input name="name" required></label>
+                        <label>Age <input name="age" type="number" min="1" max="130" required></label>
+                        <label>Symptoms <textarea name="symptoms" rows="3" placeholder="e.g. chest pain and shortness of breath"></textarea></label>
+                        <div class="actions">
+                            <button type="button" class="btn ghost" id="fillSampleBtn">Fill sample patient</button>
+                            <button type="button" class="btn ghost" id="previewBtn">AI triage preview</button>
+                            <button type="submit" class="btn primary">Register</button>
+                        </div>
+                    </form>
+                    <p id="registerMsg" class="msg"></p>
+                </div>
+
+                <div class="card">
+                    <h3>AI triage result</h3>
+                    <div id="triage"><p class="muted">Run a triage preview to see the suggested department, priority and reasons.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Waiting lines -->
+        <section class="view" id="view-queues">
+            <div class="cols">
+                <div class="card">
+                    <h3>Normal queue <small>FIFO</small></h3>
+                    <div id="queue"></div>
+                    <div class="actions">
+                        <button class="btn primary small" data-action="treat" data-type="queue">Treat next normal patient</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Urgent heap <small>min-heap</small></h3>
+                    <div id="heap"></div>
+                    <div class="actions">
+                        <button class="btn primary small" data-action="treat" data-type="heap">Treat next urgent patient</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Patients -->
+        <section class="view" id="view-patients">
+            <div class="card">
+                <div class="panel-head">
+                    <h3>Patient records</h3>
+                    <div class="row">
+                        <input id="search" placeholder="Filter by name or ID">
+                        <button class="btn ghost small" id="bstSearchBtn">Search ID in BST</button>
+                    </div>
+                </div>
+                <div id="patients" class="table-wrap"></div>
+            </div>
+        </section>
+
+        <!-- Doctors -->
+        <section class="view" id="view-doctors">
+            <div class="cols">
+                <div class="card">
+                    <h3>Doctors on duty</h3>
+                    <div id="doctors"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Add doctor</h3>
+                    <form id="doctorForm">
+                        <label>Name <input name="name" required></label>
+                        <label>Specialty <input name="specialty"></label>
+                        <label>Department <select name="department" id="doctorDept"></select></label>
+                        <button type="submit" class="btn primary small">Add doctor</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Network -->
+        <section class="view" id="view-network">
+            <div class="cols">
+                <div class="card">
+                    <h3>Department network</h3>
+                    <p class="sub">Numbers show doctors per department. Highlighted route is the nearest referral.</p>
+                    <svg id="graphSvg" viewBox="0 0 600 380" class="net" role="img" aria-label="Department referral network"></svg>
+                </div>
+
+                <div class="card">
+                    <h3>Explore referrals</h3>
+                    <div class="row">
+                        <select id="deptSelect"></select>
+                        <button class="btn primary small" id="exploreBtn">Explore</button>
+                    </div>
+                    <div id="explore" class="explore"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Structures -->
+        <section class="view" id="view-structures">
+            <div class="card">
+                <h3>Patient ID tree <small>BST, in order</small></h3>
+                <div id="bst"></div>
+            </div>
+            <h3 class="section-title">How each structure is used</h3>
+            <div class="structures" id="structureGrid"></div>
+        </section>
+
+        <footer>MediAssist · Data Structures project</footer>
+    </div>
+</div>
+
+<dialog id="patientDialog">
+    <div id="dialogBody"></div>
+    <div class="actions">
+        <button class="btn ghost" id="closeDialog">Close</button>
+    </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
