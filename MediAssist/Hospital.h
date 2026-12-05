@@ -110,8 +110,6 @@ private:
         return false;
     }
 
-    // Raises the priority of an urgent patient who has waited AGE_AFTER treatments.
-    // Each patient is raised at most once, so nobody is pushed to P1 by accident.
     void ageWaitingPatients() {
         for (int index = 0; index < priorityHeap.getSize(); index++) {
             HeapNode node = priorityHeap.getNode(index);
@@ -130,7 +128,6 @@ private:
         }
     }
 
-    // Counts active (not discharged) patients by department and by priority
     void countActive(int deptCount[], int prioCount[]) {
         for (int d = 0; d < Graph::SIZE; d++) {
             deptCount[d] = 0;
@@ -180,7 +177,6 @@ private:
             + (doctor->available ? "1" : "0") + "|" + to_string(doctor->load) + "\n";
     }
 
-    // Writes the core state for the web dashboard
     void writeState(string& out) {
         int freeDoctors = 0;
         int patientCount = 0;
@@ -227,7 +223,6 @@ private:
             + to_string(priorityHeap.getSize()) + "|" + to_string(freeDoctors) + "\n";
     }
 
-    // Writes appointments, history and statistics for the records page
     void writeExtras(string& out) {
         AppointmentNode* appt = appointments.first();
         while (appt != NULL) {
@@ -250,7 +245,7 @@ private:
         out += "STATS|" + joinCounts(deptCount, Graph::SIZE) + "|" + joinCounts(prioCount, 4) + "\n";
     }
 
-    // ---------- Core operations (shared by the web and the console) ----------
+    // ---------- operations (shared by the web and the console) ----------
 
     bool registerPatient(string name, int age, string symptoms, string& message) {
         name = cleanText(trimText(name));
@@ -271,7 +266,6 @@ private:
 
         TriageResult result = triage.analyze(symptoms, age);
 
-        // Referral: BFS finds the nearest department that has a free doctor
         bool hasDoctor[Graph::SIZE];
         findDepartmentsWithDoctors(hasDoctor);
         string path = "";
@@ -412,7 +406,6 @@ private:
         return true;
     }
 
-    // Finds all patients with exactly this name using the name hash table
     bool findByName(string name, string& message, string& extra) {
         name = cleanText(trimText(name));
         if (name == "") {
@@ -434,7 +427,6 @@ private:
         return true;
     }
 
-    // Lists every patient ID from low to high using the BST
     bool rangeSearch(int low, int high, string& message, string& extra) {
         if (low > high) {
             message = "The first ID must be smaller than the second.";
@@ -607,8 +599,6 @@ public:
         doctors.add("Dr. Zara Ahmed", "Pediatrician", 5);
     }
 
-    // Entry point for the web server.
-    // Replies start with "OK|message" or "ERR|message", then optional data lines.
     string handleApi(string method, string path, string data) {
         string message = "";
         string extra = "";
@@ -686,7 +676,6 @@ public:
         return string(success ? "OK|" : "ERR|") + cleanText(message) + "\n" + extra;
     }
 
-    // Console menu (uses cin and cout)
     void runConsole() {
         int choice = 0;
         string message = "";
@@ -856,7 +845,6 @@ public:
         } while (choice != 0);
     }
 
-    // Automated walkthrough for the console demo (pauses so you can narrate)
     void runDemo() {
         string message = "";
 

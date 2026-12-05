@@ -153,7 +153,7 @@ public:
         }
         return true;
     }
-    // Changes the priority of a patient already in the heap (used by aging)
+   
     bool changePriority(int id, int newPriority) {
         if (newPriority < 1 || newPriority > 4) {
             return false;

@@ -14,8 +14,8 @@ public:
     int priority;          // 1 = critical ... 4 = routine
     string status;
     string triageReason;
-    int registeredAt;      // treatment count when the patient registered
-    bool aged;             // true once the priority has been raised by aging
+    int registeredAt;      
+    bool aged;             
 
     Patient() {
         id = 0;

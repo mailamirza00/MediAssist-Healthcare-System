@@ -15,9 +15,6 @@ struct NameNode {
         next = NULL;
     }
 };
-
-// Hash table keyed by patient name.
-// The hash is the sum of the letter codes, modulo SIZE. Collisions use chaining.
 class NameIndex {
 private:
     static const int SIZE = 13;
@@ -58,7 +55,6 @@ public:
         table[index] = newnode;
     }
 
-    // Fills ids[] with every patient whose name matches exactly (capitals ignored)
     int findAll(string name, int ids[], int maxCount) {
         name = toLowerText(name);
         int index = hashName(name);
@@ -75,7 +71,6 @@ public:
         return count;
     }
 
-    // Removes every entry for this patient (used when a patient is cancelled)
     void remove(int patientId) {
         for (int index = 0; index < SIZE; index++) {
             NameNode* previous = NULL;
